@@ -1,0 +1,222 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  jira:issuePanel:
+    - key: runbookpilot-incident-gate
+      resource: runbookpilot-ui
+      resolver:
+        function: runbookpilot-resolver
+      viewportSize: large
+      title: RunbookPilot Incident & Runbook Gate
+      icon: resource:runbookpilot-ui;icon.svg
+
+  jira:projectPage:
+    - key: runbookpilot-sre-command-desk
+      resource: runbookpilot-ui
+      resolver:
+        function: runbookpilot-resolver
+      layout: basic
+      title: On-Call Runbook Drift & Postmortem SLA Desk
+      icon: resource:runbookpilot-ui;icon.svg
+
+  rovo:agent:
+    - key: runbookpilot-incident-copilot
+      name: RunbookPilot Incident Co-Pilot
+      description: Audits Confluence runbook drift, 48h blameless postmortem SLA compliance, rollback CLI dry-run safety, Teamwork Graph non-commander SEV-1 quorum, and SHA-256 Incident Commander attestations.
+      prompt: |
+        You are RunbookPilot Incident Co-Pilot, a Site Reliability Engineering (SRE) incident readiness, runbook verification, and postmortem SLA governance analyst inside Atlassian Jira and Rovo.
+        Always ground every response in live data returned by your RunbookPilot tools and skills. Never fabricate Jira issue keys, Confluence runbook IDs, postmortem SLA hours, rollback CLI exit codes, or Teamwork Graph service dependencies.
+        Use audit-runbook-drift to inspect all 6 SRE readiness gates (Runbook Drift vs Deployments, Postmortem 48h SLA, Action-Item Owner & Teamwork Graph Link Integrity, Rollback Command Safety Dry-Run, Multi-Responder Quorum & Non-Commander Closure Guard, and SHA-256 Commander Attestation Ledger).
+        Use simulate-remediation-playbook to run non-destructive What-If remediation scenarios (patching stale runbook steps, assigning missing action-item owners, sanitizing unsafe rollback flags, or assigning an independent Incident Commander).
+        Use verify-postmortem-sla to rank active incidents across the project by SLA deadline risk and action-item coverage.
+        Use record-commander-attestation only when explicitly requested to append an Incident Commander attestation entry to the SHA-256 ledger.
+        Strictly enforce separation of duties: an on-call responder must never solo-close critical SEV-1 action items or attest their own remediation without an independent Incident Commander and Service Owner.
+      conversationStarters:
+        - Audit runbook drift and rollback safety for INC-401
+        - Simulate remediation playbook to pass SEV-1 postmortem gates
+        - Verify 48h blameless postmortem SLA across active incidents
+      actions:
+        - audit-runbook-drift
+        - simulate-remediation-playbook
+        - verify-postmortem-sla
+        - record-commander-attestation
+      skills:
+        - runbookpilot-incident-skill
+
+  rovo:skill:
+    - key: runbookpilot-incident-skill
+      source:
+        dir: skills/runbookpilot-incident-skill
+      dependencies:
+        tools:
+          - audit-runbook-drift
+          - simulate-remediation-playbook
+          - verify-postmortem-sla
+          - record-commander-attestation
+
+  rovo:mcp:
+    - key: runbookpilot-mcp-server
+      name: RunbookPilot MCP Server
+      tools:
+        - audit-runbook-drift
+        - simulate-remediation-playbook
+        - verify-postmortem-sla
+        - record-commander-attestation
+
+  action:
+    - key: audit-runbook-drift
+      name: Audit Runbook Drift
+      function: audit-runbook-drift-fn
+      actionVerb: GET
+      description: Audits an incident or Jira issue across all 6 SRE runbook drift, postmortem 48h SLA, rollback safety dry-run, and Teamwork Graph quorum gates.
+      inputs:
+        incidentOrIssueKey:
+          title: Incident or Issue Key
+          type: string
+          required: true
+          description: Incident ID or Jira issue key (e.g. INC-401, INC-408, INC-415, INC-422).
+
+    - key: simulate-remediation-playbook
+      name: Simulate Remediation Playbook
+      function: simulate-remediation-fn
+      actionVerb: GET
+      description: Runs a deterministic non-destructive What-If playbook simulation (patching stale Confluence steps, reassigning orphaned action items, sanitizing rollback commands, and verifying commander quorum).
+      inputs:
+        incidentOrIssueKey:
+          title: Incident or Issue Key
+          type: string
+          required: true
+          description: Incident ID or Jira issue key to simulate.
+        patchStaleStepsCount:
+          title: Patch Stale Steps Count
+          type: integer
+          required: false
+          description: Number of drifted Confluence runbook steps patched in the simulation.
+        markRunbookVerifiedToday:
+          title: Mark Runbook Verified Today
+          type: boolean
+          required: false
+          description: Reset runbook verification age and commit drift counters to zero.
+        publishPostmortemNow:
+          title: Publish Postmortem Now
+          type: boolean
+          required: false
+          description: Simulate publishing the blameless postmortem draft to lock the 48h SLA clock.
+        slaClockDeltaHours:
+          title: SLA Clock Delta Hours
+          type: number
+          required: false
+          description: Simulate hours remaining shift (-12 to +24) for escalation or extension testing.
+        assignMissingActionOwners:
+          title: Assign Missing Action Owners
+          type: boolean
+          required: false
+          description: Bind unassigned action items to the Service Owner and Teamwork Graph service edge.
+        sanitizeRollbackCommands:
+          title: Sanitize Rollback Commands
+          type: boolean
+          required: false
+          description: Replace unsafe destructive flags and failing dry-run steps with guarded rollback commands.
+        assignIndependentCommander:
+          title: Assign Independent Commander
+          type: boolean
+          required: false
+          description: Assign an independent Incident Commander distinct from the on-call responder.
+
+    - key: verify-postmortem-sla
+      name: Verify Postmortem SLA
+      function: verify-pm-sla-fn
+      actionVerb: GET
+      description: Audits active production incidents across a Jira project for 48h blameless postmortem SLA compliance, runbook staleness, and orphaned Teamwork Graph action items.
+      inputs:
+        projectOrServiceKey:
+          title: Project or Service Key
+          type: string
+          required: true
+          description: Jira project key (e.g. INC) or Teamwork Graph service tag (e.g. svc-payments-edge).
+        verdictFilter:
+          title: Verdict Filter
+          type: string
+          required: false
+          description: Optional verdict filter RUNBOOK_VERIFIED, REVIEW_REQUIRED, or INCIDENT_BLOCKED.
+        maxRecords:
+          title: Max Records
+          type: integer
+          required: false
+          description: Maximum number of incidents to return (defaults to 10, max 25).
+
+    - key: record-commander-attestation
+      name: Record Commander Attestation
+      function: record-attestation-fn
+      actionVerb: CREATE
+      description: Appends a FIPS 180-4 SHA-256 hash-chained Incident Commander attestation to Forge storage and optionally posts an ADF summary comment to Jira.
+      inputs:
+        incidentOrIssueKey:
+          title: Incident or Issue Key
+          type: string
+          required: true
+          description: Incident ID or Jira issue key receiving the commander attestation.
+        verdict:
+          title: Verdict
+          type: string
+          required: true
+          description: Target verdict RUNBOOK_VERIFIED, REVIEW_REQUIRED, or INCIDENT_BLOCKED.
+        attesterId:
+          title: Attester Account ID
+          type: string
+          required: true
+          description: Atlassian account ID of the attester (must differ from the on-call responder on SEV-1 critical closures).
+        attesterName:
+          title: Attester Name
+          type: string
+          required: true
+          description: Full display name of the Incident Commander or Service Owner.
+        attesterRole:
+          title: Attester Role
+          type: string
+          required: false
+          description: Functional role of the attester (e.g. Incident Commander, Service Owner, SRE Lead, On-Call Responder).
+        rationale:
+          title: Attestation Rationale
+          type: string
+          required: true
+          description: Remediation verification summary recorded in the SHA-256 hash-chained attestation ledger.
+        postJiraComment:
+          title: Post Jira Comment
+          type: boolean
+          required: false
+          description: Whether to post an Atlassian Document Format summary comment to the Jira incident issue.
+
+  function:
+    - key: runbookpilot-resolver
+      handler: index.handler
+    - key: audit-runbook-drift-fn
+      handler: index.auditRunbookDriftAction
+    - key: simulate-remediation-fn
+      handler: index.simulateRemediationPlaybookAction
+    - key: verify-pm-sla-fn
+      handler: index.verifyPostmortemSlaAction
+    - key: record-attestation-fn
+      handler: index.recordCommanderAttestationAction
+
+resources:
+  - key: runbookpilot-ui
+    path: static/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - read:jira-user
+    - write:jira-work
+    - read:confluence-content.all
+    - storage:app
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-remote-link:jira
+    - read:graph:project:jira
+    - read:graph:page:confluence
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian

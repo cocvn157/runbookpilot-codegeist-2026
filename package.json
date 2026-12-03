@@ -1,0 +1,31 @@
+{
+  "name": "runbookpilot-rovo-forge",
+  "version": "1.0.0",
+  "description": "RunbookPilot Rovo — On-call Confluence runbook drift detection, blameless postmortem 48h SLA verification, rollback command safety dry-run, Teamwork Graph service dependency & non-commander quorum, Rovo/MCP co-pilot, and SHA-256 Incident Commander attestation ledger on Atlassian Forge.",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "scripts": {
+    "build:ui": "node scripts/build-ui.mjs",
+    "build": "tsc --noEmit && node scripts/build-ui.mjs",
+    "typecheck": "tsc --noEmit",
+    "validate:manifest": "node scripts/validate-manifest.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test dist-tests/tests/*.test.js",
+    "lint:forge": "node ../codegeist-2026/tools/forge-cli/node_modules/@forge/cli/out/bin/cli.js lint"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@fontsource/ibm-plex-sans": "^5.2.5",
+    "@forge/api": "^8.5.0",
+    "@forge/bridge": "^7.3.0",
+    "@forge/kvs": "^2.1.2",
+    "@forge/resolver": "^2.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=20.18.1"
+  }
+}
